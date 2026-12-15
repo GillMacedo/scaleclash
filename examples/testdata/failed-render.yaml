@@ -1,0 +1,3 @@
+Error: template: web/templates/web.yaml:17:60: executing "web/templates/web.yaml" at <.Values.image.tag>: nil pointer evaluating interface {}.tag
+
+Use --debug flag to render out invalid YAML

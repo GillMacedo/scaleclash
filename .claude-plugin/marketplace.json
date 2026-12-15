@@ -1,0 +1,14 @@
+{
+  "name": "scaleclash-marketplace",
+  "description": "Marketplace for scaleclash, which finds Kubernetes workloads whose spec.replicas fights their autoscaler.",
+  "owner": {
+    "name": "Giulliano Macedo"
+  },
+  "plugins": [
+    {
+      "name": "scaleclash",
+      "source": "./plugin",
+      "description": "Find Kubernetes Deployments, StatefulSets and Argo Rollouts that set spec.replicas while a HorizontalPodAutoscaler or KEDA ScaledObject scales them, so every kubectl apply or Helm upgrade resets the count, and removals of spec.replicas that drop a workload to 1 replica."
+    }
+  ]
+}

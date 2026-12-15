@@ -1,0 +1,461 @@
+# Rendered on 2026-12-15 with Helm v3.19.0 from the akto-mini-testing chart 1.47.8
+# (akto-api-security/helm-charts, MIT license):
+#   helm template t akto/akto-mini-testing --set testing.aktoApiSecurityTesting.env.databaseAbstractorToken=dummy --set testing.autoScaling.enabled=true
+---
+# Source: akto-mini-testing/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: t-akto-mini-testing-keel
+  labels:
+    app: t-akto-mini-testing-keel
+    helm.sh/chart: akto-mini-testing-1.47.8
+    app.kubernetes.io/name: akto-mini-testing
+    app.kubernetes.io/version: "1.47.8"
+    app.kubernetes.io/managed-by: Helm
+  annotations:
+    {}
+---
+# Source: akto-mini-testing/templates/keel-rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: t-akto-mini-testing-keel-default
+  labels:
+    helm.sh/chart: akto-mini-testing-1.47.8
+    app.kubernetes.io/name: akto-mini-testing
+    app.kubernetes.io/version: "1.47.8"
+    app.kubernetes.io/managed-by: Helm
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - namespaces
+  verbs:
+  - watch
+  - list
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+  - watch
+  - list
+- apiGroups:
+  - ""
+  - extensions
+  - apps
+  - batch
+  resources:
+  - pods
+  - replicasets
+  - replicationcontrollers
+  - statefulsets
+  - deployments
+  - daemonsets
+  - jobs
+  - cronjobs
+  verbs:
+  - get
+  - delete
+  - watch
+  - list
+  - update
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  - pods/portforward
+  verbs:
+  - get
+  - create
+  - update
+---
+# Source: akto-mini-testing/templates/keel-rbac-binding.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: t-akto-mini-testing-keel-default
+  labels:
+    helm.sh/chart: akto-mini-testing-1.47.8
+    app.kubernetes.io/name: akto-mini-testing
+    app.kubernetes.io/version: "1.47.8"
+    app.kubernetes.io/managed-by: Helm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: 't-akto-mini-testing-keel-default'
+subjects:
+- kind: ServiceAccount
+  name: 't-akto-mini-testing-keel'
+  namespace: 'default'
+---
+# Source: akto-mini-testing/templates/keel.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-akto-mini-testing-keel
+  labels:
+    app: keel
+    helm.sh/chart: akto-mini-testing-1.47.8
+    app.kubernetes.io/name: akto-mini-testing
+    app.kubernetes.io/version: "1.47.8"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: LoadBalancer
+  selector:
+    app: t-akto-mini-testing-keel
+    app.kubernetes.io/name: akto-mini-testing
+  ports:
+  - name: keel
+    port: 9300
+    protocol: TCP
+    targetPort: 9300
+---
+# Source: akto-mini-testing/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: t-akto-mini-testing-service
+  labels:
+    app: t-akto-mini-testing
+    helm.sh/chart: akto-mini-testing-1.47.8
+    app.kubernetes.io/name: akto-mini-testing
+    app.kubernetes.io/version: "1.47.8"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  selector:
+    app: t-akto-mini-testing
+  ports:
+    - port: 9400
+      targetPort: 9400
+      protocol: TCP
+      name: prometheus
+---
+# Source: akto-mini-testing/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: t-akto-mini-testing-keel
+  labels:
+    app: keel
+    helm.sh/chart: akto-mini-testing-1.47.8
+    app.kubernetes.io/name: akto-mini-testing
+    app.kubernetes.io/version: "1.47.8"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: t-akto-mini-testing-keel
+      app.kubernetes.io/name: akto-mini-testing
+  template:
+    metadata:
+      labels:
+        app: t-akto-mini-testing-keel
+        app.kubernetes.io/name: akto-mini-testing
+    spec:
+      containers:
+      - command:
+        - /bin/keel
+        env:
+        - name: NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: AWS_ACCESS_KEY_ID
+          value: ""
+        - name: AWS_SECRET_ACCESS_KEY
+          value: ""
+        - name: AWS_REGION
+          value: ""
+        - name: WEBHOOK_ENDPOINT
+          value: ""
+        - name: MATTERMOST_ENDPOINT
+          value: ""
+        - name: HIPCHAT_TOKEN
+          value: ""
+        - name: HIPCHAT_CHANNELS
+          value: ""
+        - name: HIPCHAT_APPROVALS_CHANNEL
+          value: ""
+        - name: HIPCHAT_APPROVALS_BOT_NAME
+          value: ""
+        - name: HIPCHAT_APPROVALS_USER_NAME
+          value: ""
+        - name: HIPCHAT_APPROVALS_PASSWORT
+          value: ""
+        - name: NOTIFICATION_LEVEL
+          value: "info"
+        - name: INSECURE_REGISTRY
+          value: "true"
+        - name: KUBERNETES_CLUSTER_DOMAIN
+          value: "cluster.local"
+        image: public.ecr.aws/aktosecurity/keelhq-keel:akto_v1.0.0
+        imagePullPolicy: Always
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 9300
+          initialDelaySeconds: 30
+          timeoutSeconds: 10
+        name: keel
+        ports:
+        - containerPort: 9300
+        resources:
+          limits:
+            cpu: 100m
+            memory: 128Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
+      serviceAccountName: t-akto-mini-testing-keel
+---
+# Source: akto-mini-testing/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: t-akto-mini-testing
+  
+  annotations:
+    keel.sh/policy: force
+    keel.sh/trigger: poll
+    keel.sh/match-tag: "true"
+    keel.sh/pollSchedule: "@every 60m"
+  
+  labels:
+    helm.sh/chart: akto-mini-testing-1.47.8
+    app.kubernetes.io/name: akto-mini-testing
+    app.kubernetes.io/version: "1.47.8"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: t-akto-mini-testing
+      app.kubernetes.io/name: akto-mini-testing
+  template:
+    metadata:
+      labels:
+        app: t-akto-mini-testing
+        app.kubernetes.io/name: akto-mini-testing
+    spec:
+      containers:
+      - env:
+        - name: MY_POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: AKTO_ACCOUNT_NAME
+          value: "Helios"
+        - name: IS_KUBERNETES
+          value: "true"
+        - name: RUNTIME_MODE
+          value: "hybrid"
+        - name: AKTO_CONFIG_NAME
+          value: "staging"
+        - name: DATABASE_ABSTRACTOR_SERVICE_URL
+          value: "https://cyborg.akto.io"
+        - name: AUTOMATED_AGENT_BASE_URL
+          value: "http://localhost:8000"
+        - name: DATABASE_ABSTRACTOR_SERVICE_TOKEN
+          value: "dummy"
+        - name: AKTO_KAFKA_BROKER_URL
+          value: "localhost:29092" 
+        - name: NEW_TESTING_ENABLED
+          value: "true"
+        - name: BLOCK_LOGS
+          value: "false"
+        - name: AKTO_LOG_LEVEL
+          value: "WARN"
+        - name: MINI_TESTING_NAME
+          value: "akto-external-testing"
+        - name: MINI_TESTING_TASK_TIMEOUT_SECONDS
+          value: "300"
+        - name: AKTO_WS_REPLY_QUIET_MS
+          value: "15000"
+        - name: AKTO_WS_TEST_REPLY_QUIET_MS
+          value: "15000"
+        - name: AKTO_WS_ALLOW_PARALLEL_TESTS
+          value: "false"
+        - name: AKTO_WS_COLLECT_REPLIES
+          value: "true"
+        - name: TRRS_RECLAIM_AFTER_SECONDS
+          value: "300"
+        - name: PROXY_URI
+          value: ""
+        - name: NO_PROXY
+          value: ""
+        - name: PUPPETEER_REPLAY_SERVICE_URL
+          value: "http://localhost:3000"
+        - name: KUBERNETES_CLUSTER_DOMAIN
+          value: "cluster.local"
+        - name: AUTO_SCALING_ENABLED
+          value: "true"
+        
+        - name: PROMETHEUS_SERVER_PORT
+          value: "9400"
+        
+        image: public.ecr.aws/aktosecurity/akto-api-security-mini-testing:1.77.0_local
+        name: akto-api-security-testing
+        
+        ports:
+          - containerPort: 9400
+            name: "prometheus"
+        
+        imagePullPolicy: Always
+        resources:
+          limits:
+            cpu: 2
+            memory: 8Gi
+          requests:
+            cpu: 200m
+            memory: 500Mi
+      - name: akto-api-security-puppeteer-replay
+        image: public.ecr.aws/aktosecurity/akto-puppeteer-replay:1.51.1_latest
+        imagePullPolicy: Always
+        env:
+        - name: LOG_SENDER_API_KEY
+          value: ""
+        ports:
+          - containerPort: 3000
+        resources:
+          limits:
+            cpu: 1
+            memory: 4Gi
+          requests:
+            cpu: 1
+            memory: 2Gi
+      - name: ai-automated-testing
+        image: public.ecr.aws/aktosecurity/akto-ai-automated-testing:latest
+        imagePullPolicy: Always
+        ports:
+          - containerPort: 8000
+        env:
+        - name: DATABASE_ABSTRACTOR_TOKEN
+          value: "dummy"
+        resources:
+          limits:
+            cpu: 500m
+            memory: 1Gi
+          requests:
+            cpu: 250m
+            memory: 700Mi
+    
+      - env:
+        - name: MY_POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: KAFKA_ADVERTISED_LISTENERS
+          value: >-
+              LISTENER_DOCKER_EXTERNAL_LOCALHOST://localhost:29092, LISTENER_DOCKER_EXTERNAL_DIFFHOST://t.default.svc.cluster.local:9092
+        - name: KAFKA_BROKER_ID
+          value: "1"
+        - name: KAFKA_CLEANUP_POLICY
+          value: "delete"
+        - name: KAFKA_CREATE_TOPICS
+          value: "akto.test.messages:1:1"
+        - name: KAFKA_INTER_BROKER_LISTENER_NAME
+          value: >-
+              LISTENER_DOCKER_EXTERNAL_LOCALHOST
+        - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+          value: >-
+              CONTROLLER:PLAINTEXT,LISTENER_DOCKER_EXTERNAL_LOCALHOST:PLAINTEXT,LISTENER_DOCKER_EXTERNAL_DIFFHOST:PLAINTEXT
+        - name: KAFKA_PROCESS_ROLES
+          value: "broker,controller"
+        - name: KAFKA_NODE_ID
+          value: "1"
+        - name: KAFKA_CONTROLLER_QUORUM_VOTERS
+          value: "1@localhost:9094"
+        - name: KAFKA_CONTROLLER_LISTENER_NAMES
+          value: "CONTROLLER"
+        - name: KAFKA_LISTENERS
+          value: >-
+              CONTROLLER://0.0.0.0:9094,LISTENER_DOCKER_EXTERNAL_LOCALHOST://0.0.0.0:29092,LISTENER_DOCKER_EXTERNAL_DIFFHOST://0.0.0.0:9092
+        - name: KAFKA_LOG_CLEANER_ENABLE
+          value: "true"
+        - name: KAFKA_LOG_RETENTION_BYTES
+          value: "10737418240"
+        - name: KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS
+          value: "60000"
+        - name: KAFKA_LOG_RETENTION_HOURS
+          value: "5"
+        - name: KAFKA_LOG_SEGMENT_BYTES
+          value: "104857600"
+        - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+          value: "1"
+        - name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
+          value: "1"
+        - name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
+          value: "1"
+        - name: CLUSTER_ID
+          value: "d7b2c9f3-5a3b-4c3b-8d4a-2b3c4d5e6f7a"
+        - name: KUBERNETES_CLUSTER_DOMAIN
+          value: "cluster.local"
+        image: public.ecr.aws/aktosecurity/confluentinc-cp-kafka:8.3.3-3-ubi9
+        name: kafka1
+        ports:
+        - containerPort: 9092
+        - containerPort: 9093
+        - containerPort: 29092
+        - containerPort: 9999
+        resources:
+          limits:
+            cpu: 2
+            memory: 4Gi
+          requests:
+            cpu: 1
+            memory: 2Gi
+    
+      restartPolicy: Always
+---
+# Source: akto-mini-testing/templates/keda-scaledobject.yaml
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: t-akto-mini-testing-scaled-object
+  namespace: default
+spec:
+  scaleTargetRef:
+    name: t-akto-mini-testing
+  minReplicaCount: 1
+  maxReplicaCount: 10
+  pollingInterval: 30
+  cooldownPeriod: 300
+  triggers:
+  - type: prometheus
+    name: is_module_busy_avg
+    metadata:
+      # In-cluster Prometheus endpoint
+      serverAddress: http://prometheus-kube-prometheus-prometheus.default.svc.cluster.local:9090
+      metricName: is_module_busy
+      query: "avg(is_module_busy)"
+      threshold: "0.9"
+  advanced:
+    scalingModifiers:
+      formula: is_module_busy_avg
+      target: "0.9"
+      activationTarget: "0.9"
+      metricType: Value
+---
+# Source: akto-mini-testing/templates/prometheus-servicemonitor.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: t-akto-mini-testing-service-monitor
+  namespace: default
+  labels:
+    app: t-akto-mini-testing
+    release: "prometheus"
+spec:
+  selector:
+    matchLabels:
+      app: t-akto-mini-testing
+  endpoints:
+    - port: prometheus
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 10s

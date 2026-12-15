@@ -1,0 +1,47 @@
+kubectl v1.34.1, kube-apiserver and kube-controller-manager v1.34.1
+
+1. kubectl apply (client-side) with replicas: 3, HPA min 5
+  the HPA raised it to 5
+  right after the same kubectl apply again: 3
+  then the HPA raised it to 5 again
+2. kubectl apply --server-side with replicas: 3
+  the HPA raised it to 5
+  the same apply again: exit 1, conflict with "kube-controller-manager" with subresource "scale" using apps/v1: .spec.replicas
+  with --force-conflicts: 3
+3. kubectl apply (client-side) after removing replicas
+  the HPA raised it to 5
+  right after applying the manifest without replicas: 1
+4. kubectl apply set-last-applied, then apply without replicas
+  the HPA raised it to 5
+  after set-last-applied and apply: 5
+5. kubectl apply --server-side after removing replicas
+  the HPA raised it to 5
+  after applying the manifest without replicas: 5
+6. HPA with min = max = replicas: 3 (scaleclash stays quiet)
+  after 4s: 3
+  server-side apply again: exit 0
+7. helm3 install and upgrade with replicas: 3
+  the HPA raised it to 5
+  helm upgrade with the same replicas: exit 0, replicas 3
+  helm upgrade that removes replicas: exit 0, replicas 1
+7. helm4 install and upgrade with replicas: 3
+  the HPA raised it to 5
+  helm upgrade with the same replicas: exit 1, replicas 5
+  conflict with \"kube-controller-manager\" with subresource \"scale\" using apps/v1: .spec.replicas
+  helm upgrade that removes replicas: exit 0, replicas 5
+
+8. scaleclash on the same manifests
+  $ scaleclash -fail tests/cluster/web.yaml
+  scaleclash: read 1 file and 2 objects. Found 1 HorizontalPodAutoscaler scaling 1
+  workload. 1 problem.
+  
+  exit 1
+  $ scaleclash -fail tests/cluster/web-fixed-range.yaml
+  scaleclash: read 1 file and 2 objects. Found 1 HorizontalPodAutoscaler scaling 1
+  workload. No workload sets a replica count that an autoscaler owns.
+  exit 0
+  $ scaleclash -fail -before tests/cluster/web.yaml tests/cluster/web-noreplicas.yaml
+  scaleclash: read 1 file and 2 objects. Found 1 HorizontalPodAutoscaler scaling 1
+  workload. Compared with 1 file from -before. 1 problem.
+  
+  exit 1

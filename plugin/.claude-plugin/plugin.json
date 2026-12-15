@@ -1,0 +1,13 @@
+{
+  "name": "scaleclash",
+  "version": "0.1.0",
+  "description": "Find Kubernetes Deployments, StatefulSets and Argo Rollouts that set spec.replicas while a HorizontalPodAutoscaler or KEDA ScaledObject scales them, so every kubectl apply or Helm upgrade resets the count, and removals of spec.replicas that drop a workload to 1 replica.",
+  "author": {
+    "name": "Giulliano Macedo",
+    "url": "https://github.com/GillMacedo"
+  },
+  "homepage": "https://github.com/GillMacedo/scaleclash",
+  "repository": "https://github.com/GillMacedo/scaleclash",
+  "license": "MIT",
+  "keywords": ["kubernetes", "hpa", "horizontal-pod-autoscaler", "keda", "replicas", "helm", "kubectl-apply", "server-side-apply", "gitops", "manifests", "code-review"]
+}
