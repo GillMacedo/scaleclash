@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -331,5 +332,73 @@ func TestWrap(t *testing.T) {
 	got := wrap("aaa bbb ccc", 7, "  ")
 	if got != "  aaa\n  bbb\n  ccc" {
 		t.Errorf("%q", got)
+	}
+}
+
+func TestGitHubAnnotations(t *testing.T) {
+	var output bytes.Buffer
+	writeGitHub(&output, &report{Findings: []finding{
+		{Kind: kindPinned, File: "a,b:c%25\r\n.yaml", Line: 6, Message: "pinned %\r\n::error::no"},
+		{Kind: kindRemoved, File: "new.yaml", Line: 1, Message: "removed"},
+	}})
+	want := "::warning file=a%2Cb%3Ac%2525%0D%0A.yaml,line=6::PINNED pinned %25%0D%0A::error::no\n" +
+		"::warning file=new.yaml,line=1::REMOVED removed\n"
+	if output.String() != want {
+		t.Fatalf("want %q, got %q", want, output.String())
+	}
+}
+
+func TestGitHubFormatCLI(t *testing.T) {
+	current := docs(deployment("api", "", "3"), hpa("api", "", "api", "5", "20"), deployment("web", "", ""), hpa("web", "", "web", "2", "5"))
+	previous := docs(deployment("api", "", "3"), deployment("web", "", "3"))
+	dir := t.TempDir()
+	newPath, oldPath := filepath.Join(dir, "new.yaml"), filepath.Join(dir, "old.yaml")
+	for path, text := range map[string]string{newPath: current, oldPath: previous} {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, fail := range []bool{false, true} {
+		var args []string
+		if fail {
+			args = append(args, "-fail")
+		}
+		var jsonOut, annotations, stderr bytes.Buffer
+		jsonCode := run(append(append([]string{"-json"}, args...), "-before", oldPath, newPath), strings.NewReader(""), &jsonOut, &stderr)
+		var r report
+		if err := json.Unmarshal(jsonOut.Bytes(), &r); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(kinds(r), ","); got != "PINNED Deployment/api,REMOVED Deployment/web" {
+			t.Fatalf("unexpected findings: %s", got)
+		}
+		code := run(append(append([]string{"-format", "github"}, args...), "-before", oldPath, newPath), strings.NewReader(""), &annotations, &stderr)
+		want := fmt.Sprintf("::warning file=%s,line=%d::PINNED %s\n::warning file=%s,line=%d::REMOVED %s\n", newPath, r.Findings[0].Line, r.Findings[0].Message, newPath, r.Findings[1].Line, r.Findings[1].Message)
+		if code != jsonCode || annotations.String() != want {
+			t.Fatalf("code %d (JSON %d), want %q, got %q", code, jsonCode, want, annotations.String())
+		}
+	}
+	clean := docs(deployment("api", "", ""), hpa("api", "", "api", "5", "20"))
+	o := runFiles(t, map[string]string{"a.yaml": clean}, "-format", "github", "-fail", "a.yaml")
+	if o.code != 0 || o.stdout != "" {
+		t.Fatalf("clean result: %+v", o)
+	}
+	for _, bad := range []string{"", "garbage\n", "apiVersion: apps/v1", "Error: helm template failed\n"} {
+		for _, before := range []bool{false, true} {
+			args := []string{"-format", "github", "-fail", "bad.yaml"}
+			if before {
+				args = []string{"-format", "github", "-fail", "-before", "bad.yaml", "good.yaml"}
+			}
+			o := runFiles(t, map[string]string{"bad.yaml": bad, "good.yaml": current}, args...)
+			if o.code != 3 || o.stdout != "" {
+				t.Errorf("before=%t, input=%q: exit %d, output %q", before, bad, o.code, o.stdout)
+			}
+		}
+	}
+	for _, args := range [][]string{{"-format", "unknown", "a.yaml"}, {"-format", "github", "-json", "a.yaml"}} {
+		o := runFiles(t, map[string]string{"a.yaml": current}, args...)
+		if o.code != 2 || o.stdout != "" {
+			t.Errorf("bad format: %+v", o)
+		}
 	}
 }
