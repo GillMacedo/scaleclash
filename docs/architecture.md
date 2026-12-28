@@ -13,7 +13,7 @@ scaleclash is one Go program in `plugin/scripts/`, package `main`, standard libr
 
 ## Output and exit codes
 
-`main.go` prints a header with counts, the findings and the notes, wrapped at 80 columns, or JSON with `-json`. Exit 0 means done, 1 means findings with `-fail`, 2 bad usage, 3 input that can't be trusted (with the reason on stderr and nothing on stdout).
+`main.go` prints a header with counts, the findings and the notes, wrapped at 80 columns, JSON with `-json`, or one escaped GitHub Actions warning annotation per finding with `-format github`. Exit 0 means done, 1 means findings with `-fail`, 2 bad usage, 3 input that can't be trusted (with the reason on stderr and nothing on stdout).
 
 ## Tests
 

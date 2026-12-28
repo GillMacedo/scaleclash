@@ -52,12 +52,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	fail := fs.Bool("fail", false, "exit 1 when there are findings")
 	asJSON := fs.Bool("json", false, "print JSON")
+	format := fs.String("format", "text", "output format: text or github")
 	ns := fs.String("n", "default", "namespace of objects that don't set one (what kubectl apply -n would use)")
 	var before listFlag
 	fs.Var(&before, "before", "manifests as they were last applied, to find a removed spec.replicas (file or directory, repeatable)")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	fs.Usage = func() {
-		fmt.Fprintf(stderr, "Usage: scaleclash [-fail] [-json] [-n NAMESPACE] [-before PATH] FILE_OR_DIR... (- for stdin)\n\nReports workloads that set spec.replicas while an autoscaler scales them.\n\n")
+		fmt.Fprintf(stderr, "Usage: scaleclash [-fail] [-json | -format github] [-n NAMESPACE] [-before PATH] FILE_OR_DIR... (- for stdin)\n\nReports workloads that set spec.replicas while an autoscaler scales them.\n\n")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -69,6 +70,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if *showVersion {
 		fmt.Fprintln(stdout, "scaleclash", version)
 		return 0
+	}
+	if *format != "text" && *format != "github" {
+		fmt.Fprintf(stderr, "scaleclash: unknown output format %q\n", *format)
+		return 2
+	}
+	if *asJSON && *format == "github" {
+		fmt.Fprintln(stderr, "scaleclash: -json and -format github cannot be combined")
+		return 2
 	}
 	paths := fs.Args()
 	if len(paths) == 0 {
@@ -95,6 +104,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		enc.Encode(r)
+	} else if *format == "github" {
+		writeGitHub(stdout, r)
 	} else {
 		writeText(stdout, r)
 	}
@@ -150,6 +161,17 @@ func writeText(w io.Writer, r *report) {
 	for _, n := range r.Notes {
 		fmt.Fprintln(w)
 		fmt.Fprintln(w, wrap("NOTE  "+n, 80, "  "))
+	}
+}
+
+// GitHub workflow commands have different escaping rules for the message
+// data and command properties. Escape % first to preserve literal escapes.
+var githubData = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A")
+var githubProperty = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A", ":", "%3A", ",", "%2C")
+
+func writeGitHub(w io.Writer, r *report) {
+	for _, f := range r.Findings {
+		fmt.Fprintf(w, "::warning file=%s,line=%d::%s\n", githubProperty.Replace(f.File), f.Line, githubData.Replace(f.Kind+" "+f.Message))
 	}
 }
 

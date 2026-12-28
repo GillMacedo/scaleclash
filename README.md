@@ -136,13 +136,14 @@ A failed `helm template ... > rendered.yaml 2>&1` leaves an error message instea
 
 ## Usage
 
-    scaleclash [-fail] [-json] [-n NAMESPACE] [-before PATH] FILE_OR_DIR...
+    scaleclash [-fail] [-json | -format github] [-n NAMESPACE] [-before PATH] FILE_OR_DIR...
 
 - Pass rendered manifests: files, directories (their `.yaml`, `.yml` and `.json` files) or `-` for stdin. Multi-document YAML, JSON and `kind: List` work.
 - `-n` is the namespace of objects that don't set one, as `kubectl apply -n` would use. The default is `default`.
 - `-before PATH` (repeatable) is the manifests as they were last applied, to find a removed `spec.replicas`. Render the old commit or the previous chart version the same way.
 - `-fail` exits 1 when there are findings. Notes never fail the run.
 - `-json` prints the counts, every finding with its kind, file, line, workload, namespace, replicas, autoscaler, minimum, maximum, message and evidence, and the notes.
+- `-format github` prints only GitHub Actions warning annotations, one per finding, pointing to its input file and line (use a repository-relative file path to annotate the PR diff). It cannot be combined with `-json` and preserves `-fail` and the untrusted-input exit behavior.
 - Exit code 2 means bad usage. **Exit code 3 means the input can't be trusted**, with or without `-fail`: a missing path, a directory with no manifests, an unrendered Helm chart or kustomization, an empty file, a file that isn't UTF-8, doesn't parse, starts like an error message, doesn't end with a newline or ends with a field scaleclash reads and no value, an object without `apiVersion`, `kind` or `metadata.name`, an object defined twice, live objects from `kubectl get` (where `spec.replicas` is always set), a workload missing its selector, template or container images, an HPA without `scaleTargetRef` or `maxReplicas`, a ScaledObject without triggers, a replica count that isn't a whole number, no HPA or ScaledObject at all, autoscalers none of whose targets are in the input, or `-before` files that share no scaled workload with the current ones. It prints why and no result.
 
 ## What it reports
